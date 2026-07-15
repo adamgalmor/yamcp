@@ -1,0 +1,33 @@
+{
+  "spec": "./petstore.yaml",
+  "upstream": {
+    "baseUrl": "https://petstore.example.com/v1",
+    "auth": { "type": "bearer", "tokenEnv": "PETSTORE_TOKEN" }
+  },
+  "policy": {
+    "mode": "allowlist",
+    "allow": ["listPets", "getPet", "createPet", "get_health"],
+    "deny": ["deletePet"],
+    "readOnly": false
+  },
+  "rateLimit": {
+    "global": { "rps": 5 },
+    "perTool": { "createPet": { "rps": 1, "burst": 2 } }
+  },
+  "auth": {
+    "http": {
+      "tokens": [
+        { "tokenEnv": "YAMCP_READ_TOKEN", "scopes": ["read"] },
+        { "tokenEnv": "YAMCP_ADMIN_TOKEN", "scopes": ["read", "write"] }
+      ],
+      "scopeMap": {
+        "read": ["get*", "list*"],
+        "write": ["create*"]
+      }
+    }
+  },
+  "audit": {
+    "destination": "./audit.jsonl",
+    "redactFields": ["tag"]
+  }
+}
