@@ -26,26 +26,30 @@ interface TextResult {
 
 let upstream: MockUpstream;
 let auditFile: string;
+let auditLogger: AuditLogger;
 let client: Client;
 
 async function connectClient(configOverrides: {
   policy?: Parameters<typeof testConfig>[0]["policy"];
   rateLimit?: Parameters<typeof testConfig>[0]["rateLimit"];
+  upstreamAuth?: Parameters<typeof testConfig>[0]["upstreamAuth"];
 }): Promise<Client> {
   const config = testConfig({
     baseUrl: upstream.baseUrl,
     policy: configOverrides.policy,
     rateLimit: configOverrides.rateLimit,
+    upstreamAuth: configOverrides.upstreamAuth,
     audit: { destination: auditFile, redactFields: ["tag"] },
   });
   const spec = await loadSpec(PETSTORE_FIXTURE);
   const { tools } = mapSpecToTools(spec);
   const visible = filterByPolicy(tools, config.policy);
+  auditLogger = new AuditLogger(config.audit.destination, config.audit.redactFields);
   const server = createMcpServer(
     visible,
     {
       executor: new UpstreamExecutor(config.upstream),
-      audit: new AuditLogger(config.audit.destination, config.audit.redactFields),
+      audit: auditLogger,
       limiter: new RateLimiter(config.rateLimit),
       validators: compileValidators(visible),
     },
@@ -59,7 +63,8 @@ async function connectClient(configOverrides: {
   return c;
 }
 
-function auditEntries(): Array<Record<string, unknown>> {
+async function auditEntries(): Promise<Array<Record<string, unknown>>> {
+  await auditLogger.flush();
   return readFileSync(auditFile, "utf8")
     .trim()
     .split("\n")
@@ -96,7 +101,7 @@ describe("MCP server pipeline (in-memory transport)", () => {
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain("not available");
 
-    const denied = auditEntries().find((e) => e.tool === "deletePet");
+    const denied = (await auditEntries()).find((e) => e.tool === "deletePet");
     expect(denied?.decision).toBe("denied");
   });
 
@@ -112,7 +117,7 @@ describe("MCP server pipeline (in-memory transport)", () => {
     expect(JSON.parse(result.content[0].text)).toEqual([{ id: 1, name: "Rex" }]);
     expect(upstream.requests[0].url).toBe("/pets?limit=10");
 
-    const entry = auditEntries()[0];
+    const entry = (await auditEntries())[0];
     expect(entry).toMatchObject({ tool: "listPets", caller: "stdio", decision: "ok" });
     expect(entry.upstreamStatus).toBe(200);
     expect(typeof entry.latencyMs).toBe("number");
@@ -130,7 +135,7 @@ describe("MCP server pipeline (in-memory transport)", () => {
     expect(result.content[0].text).toMatch(/Invalid arguments/);
     expect(result.content[0].text).toMatch(/petId/);
     expect(upstream.requests).toHaveLength(0);
-    expect(auditEntries()[0].decision).toBe("invalid_args");
+    expect((await auditEntries())[0].decision).toBe("invalid_args");
   });
 
   it("enforces per-tool rate limits and reports them as tool errors", async () => {
@@ -146,7 +151,7 @@ describe("MCP server pipeline (in-memory transport)", () => {
     expect(second.isError).toBeFalsy();
     expect(third.isError).toBe(true);
     expect(third.content[0].text).toMatch(/Rate limit exceeded/);
-    expect(auditEntries().at(-1)?.decision).toBe("rate_limited");
+    expect((await auditEntries()).at(-1)?.decision).toBe("rate_limited");
   });
 
   it("surfaces upstream errors as tool errors with the status", async () => {
@@ -159,7 +164,30 @@ describe("MCP server pipeline (in-memory transport)", () => {
 
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain("HTTP 404");
-    expect(auditEntries()[0].decision).toBe("upstream_error");
+    expect((await auditEntries())[0].decision).toBe("upstream_error");
+  });
+
+  it("returns an audited tool error when the upstream credential env var is missing", async () => {
+    delete process.env.YAMCP_TEST_MISSING_UPSTREAM;
+    client = await connectClient({
+      upstreamAuth: { type: "bearer", tokenEnv: "YAMCP_TEST_MISSING_UPSTREAM" },
+    });
+
+    // Must be an isError tool result, not a JSON-RPC protocol error (which
+    // callTool would surface as a thrown McpError).
+    const result = (await client.callTool({
+      name: "listPets",
+      arguments: {},
+    })) as TextResult;
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("YAMCP_TEST_MISSING_UPSTREAM");
+    expect(upstream.requests).toHaveLength(0);
+
+    // The failed call is still on the audit record.
+    const entry = (await auditEntries())[0];
+    expect(entry.decision).toBe("upstream_error");
+    expect(entry.detail).toContain("YAMCP_TEST_MISSING_UPSTREAM");
   });
 
   it("redacts sensitive fields in the audit log but not in the upstream request", async () => {
@@ -177,7 +205,7 @@ describe("MCP server pipeline (in-memory transport)", () => {
       secret: "hunter2",
     });
     // ...the audit log did not.
-    const entry = auditEntries()[0] as { args: { body: Record<string, string> } };
+    const entry = (await auditEntries())[0] as { args: { body: Record<string, string> } };
     expect(entry.args.body).toEqual({ name: "Rex", tag: REDACTED, secret: REDACTED });
   });
 });

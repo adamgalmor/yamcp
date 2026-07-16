@@ -1,6 +1,6 @@
 import type { UpstreamConfig } from "../config/schema.js";
 import { resolveEnv } from "../config/schema.js";
-import { YamcpError } from "../errors.js";
+import { errorMessage, YamcpError } from "../errors.js";
 import type { ToolDef } from "../spec/mapper.js";
 
 /** Upstream responses are truncated beyond this to keep tool results model-sized. */
@@ -37,7 +37,9 @@ export class UpstreamExecutor {
 
     for (const param of tool.params) {
       const value = args[param.name];
-      if (value === undefined) continue;
+      // null and undefined both mean "parameter not provided" — a nullable
+      // param must be omitted, not sent as the literal string "null".
+      if (value === undefined || value === null) continue;
       if (param.in === "query") {
         appendQueryValue(url.searchParams, param.name, value);
       } else if (param.in === "header") {
@@ -69,16 +71,10 @@ export class UpstreamExecutor {
         latencyMs: Date.now() - startedAt,
       };
     } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.cause instanceof Error
-            ? `${err.message}: ${err.cause.message}`
-            : err.message
-          : String(err);
       return {
         ok: false,
         errorKind: "network",
-        bodyText: message,
+        bodyText: errorMessage(err),
         latencyMs: Date.now() - startedAt,
       };
     }

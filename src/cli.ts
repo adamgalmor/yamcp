@@ -108,8 +108,9 @@ program
             );
           }
           const authenticator = new HttpAuthenticator(config.auth.http);
-          const port = Number.parseInt(opts.port, 10);
-          if (Number.isNaN(port) || port < 0 || port > 65535) {
+          // Strict digits-only parse: parseInt would silently accept "3000abc".
+          const port = /^\d+$/.test(opts.port) ? Number(opts.port) : NaN;
+          if (Number.isNaN(port) || port > 65535) {
             throw new ConfigError(`Invalid --port value: ${opts.port}`);
           }
           const server = await serveHttp({

@@ -125,13 +125,12 @@ export function mapSpecToTools(spec: OpenAPI.Document): MapResult {
 
       if (!skip && op.requestBody && method !== "get" && method !== "head") {
         const content = op.requestBody.content ?? {};
-        const jsonContent =
-          content["application/json"] ?? content["application/json; charset=utf-8"];
-        if (jsonContent) {
-          bodySchema = jsonContent.schema ?? {};
+        const jsonKey = Object.keys(content).find((key) => isJsonMediaType(key));
+        if (jsonKey) {
+          bodySchema = content[jsonKey].schema ?? {};
           bodyRequired = op.requestBody.required === true;
         } else if (Object.keys(content).length > 0) {
-          skip = `${label}: only application/json request bodies are supported (found: ${Object.keys(content).join(", ")})`;
+          skip = `${label}: only JSON request bodies are supported (found: ${Object.keys(content).join(", ")})`;
         }
       }
 
@@ -158,6 +157,16 @@ export function mapSpecToTools(spec: OpenAPI.Document): MapResult {
   }
 
   return { tools, warnings };
+}
+
+/**
+ * Matches any JSON media type: application/json with optional parameters
+ * (charset, arbitrary casing/spacing) and +json suffix types like
+ * application/vnd.api+json.
+ */
+function isJsonMediaType(contentTypeKey: string): boolean {
+  const mediaType = contentTypeKey.split(";")[0].trim().toLowerCase();
+  return mediaType === "application/json" || mediaType.endsWith("+json");
 }
 
 function asParameterList(value: unknown): RawParameter[] {

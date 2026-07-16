@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { ConfigError } from "../errors.js";
+import { ConfigError, errorMessage } from "../errors.js";
 
 const rateSpecSchema = z.object({
   /** Sustained requests per second. */
@@ -133,8 +133,4 @@ export function resolveEnv(name: string): string {
     );
   }
   return value;
-}
-
-function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
 }

@@ -27,9 +27,11 @@ export class HttpAuthenticator {
       digest: sha256(resolveEnv(t.tokenEnv)),
     }));
 
+    // Object.hasOwn, not `in`: a scope named "constructor"/"toString" must not
+    // satisfy the check via Object.prototype.
     const unmappedScopes = config.tokens
       .flatMap((t) => t.scopes)
-      .filter((scope) => !(scope in config.scopeMap));
+      .filter((scope) => !Object.hasOwn(config.scopeMap, scope));
     if (unmappedScopes.length > 0) {
       throw new ConfigError(
         `auth.http references scopes with no scopeMap entry: ${[...new Set(unmappedScopes)].join(", ")}`,

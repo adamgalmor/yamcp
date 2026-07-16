@@ -9,3 +9,11 @@ export class YamcpError extends Error {
 export class ConfigError extends YamcpError {}
 
 export class SpecError extends YamcpError {}
+
+/** Human-readable message for an unknown thrown value, unwrapping one `cause` level. */
+export function errorMessage(err: unknown): string {
+  if (err instanceof Error) {
+    return err.cause instanceof Error ? `${err.message}: ${err.cause.message}` : err.message;
+  }
+  return String(err);
+}

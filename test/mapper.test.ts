@@ -91,7 +91,37 @@ describe("mapSpecToTools (edge cases)", () => {
       }),
     );
     expect(tools).toEqual([]);
-    expect(warnings.join(" ")).toMatch(/only application\/json request bodies/);
+    expect(warnings.join(" ")).toMatch(/only JSON request bodies/);
+  });
+
+  it("accepts JSON media types with parameters, casing, and +json suffixes", () => {
+    const { tools, warnings } = mapSpecToTools(
+      doc({
+        "/a": {
+          post: {
+            operationId: "charsetBody",
+            requestBody: {
+              content: {
+                "application/json;charset=UTF-8": { schema: { type: "object" } },
+              },
+            },
+            responses: {},
+          },
+        },
+        "/b": {
+          post: {
+            operationId: "vendorBody",
+            requestBody: {
+              content: { "application/vnd.api+json": { schema: { type: "object" } } },
+            },
+            responses: {},
+          },
+        },
+      }),
+    );
+    expect(tools.map((t) => t.name).sort()).toEqual(["charsetBody", "vendorBody"]);
+    expect(tools.every((t) => t.hasBody)).toBe(true);
+    expect(warnings).toEqual([]);
   });
 
   it("drops authorization header params so the model cannot supply credentials", () => {

@@ -64,4 +64,10 @@ describe("filterByScopes", () => {
   it("grants nothing for unknown scopes", () => {
     expect(filterByScopes(tools, ["admin"], scopeMap)).toEqual([]);
   });
+
+  it("treats Object.prototype key names as unknown scopes instead of crashing", () => {
+    for (const scope of ["constructor", "toString", "hasOwnProperty"]) {
+      expect(filterByScopes(tools, [scope], scopeMap)).toEqual([]);
+    }
+  });
 });

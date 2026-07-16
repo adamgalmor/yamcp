@@ -16,7 +16,8 @@ const addFormats: FormatsPlugin = (
     : (addFormatsImport as { default: FormatsPlugin }).default
 ) as FormatsPlugin;
 import type { AuditLogger } from "../audit/logger.js";
-import type { UpstreamExecutor } from "../proxy/executor.js";
+import { errorMessage } from "../errors.js";
+import type { ExecResult, UpstreamExecutor } from "../proxy/executor.js";
 import type { RateLimiter } from "../security/ratelimit.js";
 import type { ToolDef } from "../spec/mapper.js";
 import { VERSION } from "../version.js";
@@ -94,7 +95,17 @@ export function createMcpServer(
       return toolError(`Invalid arguments: ${detail}`);
     }
 
-    const result = await deps.executor.execute(tool, args);
+    // Exception boundary: a throw here (e.g. a missing upstream credential env
+    // var resolved at request time) must surface as an audited tool error, not
+    // as an unaudited JSON-RPC protocol fault.
+    let result: ExecResult;
+    try {
+      result = await deps.executor.execute(tool, args);
+    } catch (err) {
+      const detail = errorMessage(err);
+      deps.audit.log({ tool: name, caller, decision: "upstream_error", args, detail });
+      return toolError(`Upstream request failed: ${detail}`);
+    }
     deps.audit.log({
       tool: name,
       caller,

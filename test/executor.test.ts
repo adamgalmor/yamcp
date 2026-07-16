@@ -48,6 +48,23 @@ describe("UpstreamExecutor", () => {
     expect(req.headers["x-request-id"]).toBe("req-1");
   });
 
+  it('omits null query and header params instead of sending the string "null"', async () => {
+    upstream = await startMockUpstream();
+    const executor = new UpstreamExecutor({ baseUrl: upstream.baseUrl });
+    const tool = makeTool({
+      params: [
+        { name: "status", in: "query", required: false, schema: {} },
+        { name: "X-Trace", in: "header", required: false, schema: {} },
+      ],
+    });
+
+    await executor.execute(tool, { status: null, "X-Trace": null });
+
+    const req = upstream.requests[0];
+    expect(req.url).toBe("/things");
+    expect(req.headers["x-trace"]).toBeUndefined();
+  });
+
   it("repeats query params for array values", async () => {
     upstream = await startMockUpstream();
     const executor = new UpstreamExecutor({ baseUrl: upstream.baseUrl });

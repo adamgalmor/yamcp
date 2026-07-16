@@ -138,7 +138,7 @@ A runnable petstore example lives in [`examples/petstore/`](examples/petstore/) 
 
 ## Current limitations
 
-- Request bodies must be `application/json` (operations with form/multipart bodies are skipped with a warning at startup).
+- Request bodies must be JSON (`application/json` or `+json` media types); operations with form/multipart bodies are skipped with a warning at startup.
 - Rate limits are in-memory and per-process — the right shape for MCP's process-per-client model, not for a fleet behind a load balancer.
 - Upstream auth is static bearer/API-key via env vars; OAuth flows to the upstream are on the roadmap.
 
