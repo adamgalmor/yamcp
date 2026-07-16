@@ -1,9 +1,20 @@
 {
-  "name": "yamcp",
+  "name": "@adamgalmor/yamcp",
   "version": "0.1.0",
   "description": "Serve any OpenAPI spec as a secure MCP server — scoped auth, per-tool allow/deny policies, rate limiting, and audit logging.",
   "type": "module",
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adamgalmor/yamcp.git"
+  },
+  "homepage": "https://github.com/adamgalmor/yamcp#readme",
+  "bugs": {
+    "url": "https://github.com/adamgalmor/yamcp/issues"
+  },
   "engines": {
     "node": ">=20"
   },

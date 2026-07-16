@@ -1,9 +1,12 @@
 # yamcp
 
+[![CI](https://github.com/adamgalmor/yamcp/actions/workflows/ci.yml/badge.svg)](https://github.com/adamgalmor/yamcp/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/%40adamgalmor%2Fyamcp)](https://www.npmjs.com/package/@adamgalmor/yamcp)
+
 **Serve any OpenAPI spec as a secure MCP server** — scoped auth, per-tool allow/deny policies, rate limiting, and a redacted audit trail. One command.
 
 ```bash
-npx yamcp serve --config yamcp.config.json
+npx @adamgalmor/yamcp serve --config yamcp.config.json
 ```
 
 ## The problem
@@ -35,20 +38,20 @@ MCP client ──▶ inbound auth ──▶ allow/deny policy ──▶ rate lim
 
 ```bash
 # 1. Generate a config from your spec (lists every derived tool in an allowlist)
-npx yamcp init --spec ./openapi.yaml
+npx @adamgalmor/yamcp init --spec ./openapi.yaml
 
 # 2. Trim the allowlist, set your upstream base URL, then check the result
-npx yamcp list --config yamcp.config.json
+npx @adamgalmor/yamcp list --config yamcp.config.json
 
 # 3. Serve
 export UPSTREAM_TOKEN=...   # if your API needs auth
-npx yamcp serve --config yamcp.config.json
+npx @adamgalmor/yamcp serve --config yamcp.config.json
 ```
 
 ### Use it from Claude Code / Claude Desktop
 
 ```bash
-claude mcp add my-api -- npx yamcp serve --config /path/to/yamcp.config.json
+claude mcp add my-api -- npx @adamgalmor/yamcp serve --config /path/to/yamcp.config.json
 ```
 
 or in `claude_desktop_config.json`:
@@ -58,7 +61,7 @@ or in `claude_desktop_config.json`:
   "mcpServers": {
     "my-api": {
       "command": "npx",
-      "args": ["yamcp", "serve", "--config", "/path/to/yamcp.config.json"],
+      "args": ["@adamgalmor/yamcp", "serve", "--config", "/path/to/yamcp.config.json"],
       "env": { "UPSTREAM_TOKEN": "..." }
     }
   }
@@ -108,7 +111,7 @@ or in `claude_desktop_config.json`:
 ## Remote mode (Streamable HTTP)
 
 ```bash
-npx yamcp serve --config yamcp.config.json --http --port 3000
+npx @adamgalmor/yamcp serve --config yamcp.config.json --http --port 3000
 ```
 
 - Callers authenticate with bearer tokens; each token's **scopes** control which tools it can see and call. Two callers get two different tool lists.
